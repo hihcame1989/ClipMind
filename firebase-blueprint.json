@@ -1,0 +1,323 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated ClipMind user profile, language/theme preferences, lifetime plan status, and daily UTC quota state.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this profile."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown in settings and greetings."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address (private, owner-readable only)."
+        },
+        "planStatus": {
+          "type": "string",
+          "enum": ["FREE", "LIFETIME"],
+          "description": "Subscription tier; FREE on client create, LIFETIME activated exclusively by Chargily webhook backend."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["ar", "en", "fr"],
+          "description": "UI language preference."
+        },
+        "darkModeEnabled": {
+          "type": "boolean",
+          "description": "Whether dark mode is enabled."
+        },
+        "dailyProjectsUsed": {
+          "type": "integer",
+          "description": "Count of video projects created on lastQuotaDateUtc (0 to 5)."
+        },
+        "lastQuotaDateUtc": {
+          "type": "string",
+          "description": "UTC date string YYYY-MM-DD when daily quota counter was last reset."
+        },
+        "lifetimePriceDzd": {
+          "type": "integer",
+          "description": "One-time lifetime access price in Algerian Dinar (1500)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "planStatus",
+        "preferredLanguage",
+        "darkModeEnabled",
+        "dailyProjectsUsed",
+        "lastQuotaDateUtc",
+        "lifetimePriceDzd",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoProject": {
+      "title": "VideoProject",
+      "description": "A long-form video clipping project submitted in the ClipMind workspace.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "sourceUrl": {
+          "type": "string",
+          "description": "Submitted long video or podcast URL."
+        },
+        "sourcePlatform": {
+          "type": "string",
+          "enum": ["YOUTUBE", "PODCAST", "TIKTOK", "OTHER"],
+          "description": "Detected source video platform."
+        },
+        "title": {
+          "type": "string",
+          "description": "Project title derived from AI analysis or URL."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Concise AI summary of the source video."
+        },
+        "clipCount": {
+          "type": "integer",
+          "description": "Requested number of short clips (1 to 10)."
+        },
+        "targetDurationSec": {
+          "type": "integer",
+          "description": "Target duration per clip in seconds (15 to 180)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ANALYZING", "PROCESSING_API", "COMPLETED", "FAILED"],
+          "description": "Current pipeline status."
+        },
+        "externalJobId": {
+          "type": "string",
+          "description": "Optional job identifier returned by the external video processing API."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["ar", "en", "fr"],
+          "description": "Language used when generating clip metadata."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "sourceUrl",
+        "sourcePlatform",
+        "title",
+        "summary",
+        "clipCount",
+        "targetDurationSec",
+        "status",
+        "language",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GeneratedClip": {
+      "title": "GeneratedClip",
+      "description": "Short viral clip highlight extracted from a VideoProject.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Denormalized owner UID."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Parent VideoProject document ID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Catchy clip title."
+        },
+        "hookText": {
+          "type": "string",
+          "description": "Opening 3-second viral hook."
+        },
+        "transcriptExcerpt": {
+          "type": "string",
+          "description": "Suggested script or highlight excerpt."
+        },
+        "startTimeSec": {
+          "type": "integer",
+          "description": "Start timestamp in seconds."
+        },
+        "endTimeSec": {
+          "type": "integer",
+          "description": "End timestamp in seconds."
+        },
+        "durationSec": {
+          "type": "integer",
+          "description": "Clip duration in seconds."
+        },
+        "viralScore": {
+          "type": "integer",
+          "description": "Predicted virality score (0 to 100)."
+        },
+        "viralReason": {
+          "type": "string",
+          "description": "Reason why this segment performs well."
+        },
+        "hashtags": {
+          "type": "array",
+          "description": "Up to 10 recommended hashtags."
+        },
+        "platforms": {
+          "type": "array",
+          "description": "Target short-form platforms."
+        },
+        "videoDownloadUrl": {
+          "type": "string",
+          "description": "Optional MP4 download URL from external video API."
+        },
+        "renderStatus": {
+          "type": "string",
+          "enum": ["AI_READY", "RENDERING", "MP4_READY"],
+          "description": "Render state of the MP4 clip."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "projectId",
+        "title",
+        "hookText",
+        "transcriptExcerpt",
+        "startTimeSec",
+        "endTimeSec",
+        "durationSec",
+        "viralScore",
+        "viralReason",
+        "hashtags",
+        "platforms",
+        "renderStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Chargily Pay checkout intent or BaridiMob transfer proof record for one-time lifetime access (1,500 DZD).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["CHARGILY_PAY", "BARIDIMOB"],
+          "description": "Payment gateway or transfer provider."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["EDAHABIA", "CIB", "BARIDIMOB"],
+          "description": "Algerian local payment method."
+        },
+        "amountDzd": {
+          "type": "integer",
+          "description": "Fixed amount in DZD (1500)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "AWAITING_VERIFICATION", "PAID", "FAILED", "REJECTED"],
+          "description": "Checkout status; client creates PENDING (Chargily) or AWAITING_VERIFICATION (BaridiMob) only."
+        },
+        "referenceCode": {
+          "type": "string",
+          "description": "Trackable order reference code generated for the payment (e.g., CM-XXXXXX)."
+        },
+        "transactionReference": {
+          "type": "string",
+          "description": "BaridiMob transfer transaction or receipt ID submitted by the user for verification."
+        },
+        "receiptNote": {
+          "type": "string",
+          "description": "Optional sender note (e.g., last 4 digits of sender RIP or payment time)."
+        },
+        "checkoutUrl": {
+          "type": "string",
+          "description": "Optional Chargily checkout redirect URL returned by backend."
+        },
+        "externalCheckoutId": {
+          "type": "string",
+          "description": "Optional Chargily checkout reference ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "provider",
+        "paymentMethod",
+        "amountDzd",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile, settings, plan status, and daily UTC project quota."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/VideoProject" },
+      "description": "User-owned long-form video clipping projects."
+    },
+    "/users/{userId}/projects/{projectId}/clips/{clipId}": {
+      "schema": { "$ref": "#/entities/GeneratedClip" },
+      "description": "Extracted viral clip highlights belonging to a user project."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Chargily Pay checkout intents and BaridiMob transfer proofs submitted by the user."
+    }
+  }
+}

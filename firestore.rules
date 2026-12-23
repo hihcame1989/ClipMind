@@ -1,0 +1,272 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() <= 120 &&
+        data.planStatus in ['FREE', 'LIFETIME'] &&
+        data.preferredLanguage in ['ar', 'en', 'fr'] &&
+        data.darkModeEnabled is bool &&
+        data.dailyProjectsUsed is int && data.dailyProjectsUsed >= 0 && data.dailyProjectsUsed <= 5 &&
+        data.lastQuotaDateUtc is string && data.lastQuotaDateUtc.size() == 10 &&
+        data.lastQuotaDateUtc.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.lifetimePriceDzd is int && data.lifetimePriceDzd == 1500 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVideoProject(data, userId) {
+      return data.userId == userId &&
+        data.sourceUrl is string && data.sourceUrl.size() >= 5 && data.sourceUrl.size() <= 500 &&
+        data.sourcePlatform in ['YOUTUBE', 'PODCAST', 'TIKTOK', 'OTHER'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.summary is string && data.summary.size() <= 1000 &&
+        data.clipCount is int && data.clipCount >= 1 && data.clipCount <= 10 &&
+        data.targetDurationSec is int && data.targetDurationSec >= 15 && data.targetDurationSec <= 180 &&
+        data.status in ['ANALYZING', 'PROCESSING_API', 'COMPLETED', 'FAILED'] &&
+        (!('externalJobId' in data) || (data.externalJobId is string && data.externalJobId.size() <= 128)) &&
+        data.language in ['ar', 'en', 'fr'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGeneratedClip(data, userId, projectId) {
+      return data.userId == userId &&
+        data.projectId == projectId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.hookText is string && data.hookText.size() <= 400 &&
+        data.transcriptExcerpt is string && data.transcriptExcerpt.size() <= 1200 &&
+        data.startTimeSec is int && data.startTimeSec >= 0 && data.startTimeSec <= 86400 &&
+        data.endTimeSec is int && data.endTimeSec >= 1 && data.endTimeSec <= 86400 &&
+        data.endTimeSec > data.startTimeSec &&
+        data.durationSec is int && data.durationSec >= 1 && data.durationSec <= 300 &&
+        data.viralScore is int && data.viralScore >= 0 && data.viralScore <= 100 &&
+        data.viralReason is string && data.viralReason.size() <= 400 &&
+        data.hashtags is list && data.hashtags.size() <= 10 &&
+        (data.hashtags.size() == 0 || data.hashtags[0] is string) &&
+        data.platforms is list && data.platforms.size() <= 5 &&
+        (data.platforms.size() == 0 || data.platforms[0] is string) &&
+        (!('videoDownloadUrl' in data) || (data.videoDownloadUrl is string && data.videoDownloadUrl.size() <= 600)) &&
+        data.renderStatus in ['AI_READY', 'RENDERING', 'MP4_READY'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPaymentRecord(data, userId) {
+      return data.userId == userId &&
+        data.provider in ['CHARGILY_PAY', 'BARIDIMOB'] &&
+        data.paymentMethod in ['EDAHABIA', 'CIB', 'BARIDIMOB'] &&
+        data.amountDzd is int && data.amountDzd == 1500 &&
+        data.status in ['PENDING', 'AWAITING_VERIFICATION', 'PAID', 'FAILED', 'REJECTED'] &&
+        (!('referenceCode' in data) || (data.referenceCode is string && data.referenceCode.size() >= 4 && data.referenceCode.size() <= 40)) &&
+        (!('transactionReference' in data) || (data.transactionReference is string && data.transactionReference.size() >= 4 && data.transactionReference.size() <= 80)) &&
+        (!('receiptNote' in data) || (data.receiptNote is string && data.receiptNote.size() <= 240)) &&
+        (!('checkoutUrl' in data) || (data.checkoutUrl is string && data.checkoutUrl.size() <= 600)) &&
+        (!('externalCheckoutId' in data) || (data.externalCheckoutId is string && data.externalCheckoutId.size() <= 128)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 1. User profiles (PII strictly owner-only; planStatus is system-only on upgrade)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'email', 'planStatus', 'preferredLanguage',
+          'darkModeEnabled', 'dailyProjectsUsed', 'lastQuotaDateUtc',
+          'lifetimePriceDzd', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'email', 'planStatus', 'preferredLanguage',
+          'darkModeEnabled', 'dailyProjectsUsed', 'lastQuotaDateUtc',
+          'lifetimePriceDzd', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().planStatus == 'FREE' &&
+        incoming().dailyProjectsUsed == 0 &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().lifetimePriceDzd == existing().lifetimePriceDzd &&
+        (
+          (
+            incoming().planStatus == existing().planStatus &&
+            (
+              // Action 1: Update profile & UI preferences
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'displayName', 'preferredLanguage', 'darkModeEnabled', 'updatedAt'
+              ]) ||
+              // Action 2: Increment or UTC-reset daily quota counter
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'dailyProjectsUsed', 'lastQuotaDateUtc', 'updatedAt'
+              ])
+            )
+          ) ||
+          (
+            // Action 3: One-time safe migration of legacy boolean planStatus to canonical string
+            existing().planStatus is bool &&
+            (
+              (existing().planStatus == false && incoming().planStatus == 'FREE') ||
+              (existing().planStatus == true && incoming().planStatus == 'LIFETIME')
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'planStatus', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+
+      // 2. Video Projects subcollection
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(projectId) &&
+          incoming().keys().hasAll([
+            'userId', 'sourceUrl', 'sourcePlatform', 'title', 'summary',
+            'clipCount', 'targetDurationSec', 'status', 'language',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'sourceUrl', 'sourcePlatform', 'title', 'summary',
+            'clipCount', 'targetDurationSec', 'status', 'externalJobId', 'language',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidVideoProject(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(projectId) &&
+          isValidVideoProject(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          existing().status != 'COMPLETED' &&
+          existing().status != 'FAILED' &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'summary', 'status', 'externalJobId', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+
+        // 3. Generated Clips subcollection (denormalized userId & projectId)
+        match /clips/{clipId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(clipId);
+          allow list: if isOwner(userId) && isValidId(userId) && isValidId(projectId);
+
+          allow create: if isOwner(userId) &&
+            isValidId(projectId) &&
+            isValidId(clipId) &&
+            incoming().keys().hasAll([
+              'userId', 'projectId', 'title', 'hookText', 'transcriptExcerpt',
+              'startTimeSec', 'endTimeSec', 'durationSec', 'viralScore',
+              'viralReason', 'hashtags', 'platforms', 'renderStatus',
+              'createdAt', 'updatedAt'
+            ]) &&
+            incoming().keys().hasOnly([
+              'userId', 'projectId', 'title', 'hookText', 'transcriptExcerpt',
+              'startTimeSec', 'endTimeSec', 'durationSec', 'viralScore',
+              'viralReason', 'hashtags', 'platforms', 'videoDownloadUrl',
+              'renderStatus', 'createdAt', 'updatedAt'
+            ]) &&
+            isValidGeneratedClip(incoming(), userId, projectId);
+
+          allow update: if isOwner(userId) &&
+            isValidId(projectId) &&
+            isValidId(clipId) &&
+            isValidGeneratedClip(incoming(), userId, projectId) &&
+            incoming().userId == existing().userId &&
+            incoming().projectId == existing().projectId &&
+            incoming().createdAt == existing().createdAt &&
+            existing().renderStatus != 'MP4_READY' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'renderStatus', 'videoDownloadUrl', 'updatedAt'
+            ]);
+
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(clipId);
+        }
+      }
+
+      // 4. Chargily Pay checkout intents & BaridiMob transfer proofs.
+      // Clients can ONLY create PENDING (Chargily) or AWAITING_VERIFICATION (BaridiMob);
+      // activation to PAID or LIFETIME is strictly server/admin-only.
+      match /payments/{paymentId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(paymentId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(paymentId) &&
+          incoming().keys().hasAll([
+            'userId', 'provider', 'paymentMethod', 'amountDzd',
+            'status', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'provider', 'paymentMethod', 'amountDzd',
+            'status', 'referenceCode', 'transactionReference', 'receiptNote',
+            'checkoutUrl', 'externalCheckoutId',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidPaymentRecord(incoming(), userId) &&
+          (
+            (
+              incoming().provider == 'CHARGILY_PAY' &&
+              incoming().paymentMethod in ['EDAHABIA', 'CIB'] &&
+              incoming().status == 'PENDING'
+            ) ||
+            (
+              incoming().provider == 'BARIDIMOB' &&
+              incoming().paymentMethod == 'BARIDIMOB' &&
+              incoming().status == 'AWAITING_VERIFICATION' &&
+              'referenceCode' in incoming() &&
+              'transactionReference' in incoming() &&
+              incoming().referenceCode is string &&
+              incoming().referenceCode.size() >= 4 &&
+              incoming().transactionReference is string &&
+              incoming().transactionReference.size() >= 4
+            )
+          );
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}
